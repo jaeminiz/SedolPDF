@@ -711,6 +711,10 @@ public sealed partial class DocumentView
         };
         ((ISetLogicalParent)_ftPopup).SetParent(this);
         LogicalChildren.Add(_ftPopup);
+#if IMEDIAG
+        _ftPopup.Closed += (_, _) => Annotations.ImeDiag.Log($"FreeText Popup Closed isOpen={_ftPopup.IsOpen}");
+        _ftPopup.Opened += (_, _) => Annotations.ImeDiag.Log("FreeText Popup Opened");
+#endif
         _ftPopup.Closed += (_, _) => { if (!_ftPopup.IsOpen) FinishFreeTextEdit(); };
         _ftEditor.AcceptRequested += () => _ftPopup.IsOpen = false;
         // Esc = 편집을 끝내되 입력한 글은 남긴다(0.12.0 사용자 요청: 빈 곳을 누르지 않아도 빠져나오게). 지우려면 실행 취소.

@@ -1,0 +1,41 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:res="using:PdfEditor.App.Resources"
+        x:Class="PdfEditor.App.Dialogs.ExportImagesDialog"
+        Title="{x:Static res:Strings.Dlg_ExportImagesTitle}"
+        SizeToContent="Height" Width="460"
+        CanResize="False" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        Background="#F3F3F3">
+  <StackPanel Margin="{DynamicResource InsetDialog}" Spacing="{DynamicResource Space8}">
+    <TextBlock Text="{x:Static res:Strings.Dlg_ExpPagesLabel}" Foreground="#5C5C5C" />
+    <RadioButton x:Name="AllRadio" GroupName="pages" IsChecked="True" />
+    <RadioButton x:Name="CurrentRadio" GroupName="pages" />
+    <RadioButton x:Name="RangeRadio" GroupName="pages" Content="{x:Static res:Strings.Dlg_ExpRange}" />
+    <TextBox x:Name="RangeBox" IsEnabled="False" />
+    <TextBlock x:Name="ErrorText" TextWrapping="Wrap" Foreground="#C42B1C" IsVisible="False" />
+
+    <TextBlock Text="{x:Static res:Strings.Dlg_ExpFormat}" Foreground="#5C5C5C" Margin="0,6,0,0" />
+    <StackPanel Orientation="Horizontal" Spacing="16">
+      <RadioButton x:Name="PngRadio" GroupName="fmt" IsChecked="True" Content="PNG" />
+      <RadioButton x:Name="JpegRadio" GroupName="fmt" Content="JPEG" />
+    </StackPanel>
+
+    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="6" Margin="0,6,0,0">
+      <TextBlock Grid.Row="0" Grid.Column="0" Text="{x:Static res:Strings.Dlg_ExpDpi}" VerticalAlignment="Center" Foreground="#5C5C5C" />
+      <ComboBox x:Name="DpiBox" Grid.Row="0" Grid.Column="1" Width="110" />
+      <TextBlock Grid.Row="1" Grid.Column="0" Text="{x:Static res:Strings.Dlg_ExpQuality}" VerticalAlignment="Center" Foreground="#5C5C5C" />
+      <TextBox x:Name="QualityBox" Grid.Row="1" Grid.Column="1" Width="110" Text="90" IsEnabled="False" />
+    </Grid>
+
+    <TextBlock Text="{x:Static res:Strings.Dlg_ExpFolder}" Foreground="#5C5C5C" Margin="0,6,0,0" />
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+      <TextBox x:Name="FolderBox" Grid.Column="0" />
+      <Button x:Name="BrowseButton" Grid.Column="1" Content="{x:Static res:Strings.Dlg_ExpBrowse}" />
+    </Grid>
+
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space8}" Margin="0,8,0,0">
+      <Button x:Name="OkButton" Classes="accent" IsDefault="True" MinWidth="{DynamicResource ButtonMinWidth}" Content="{x:Static res:Strings.Dlg_Ok}" />
+      <Button x:Name="CancelButton" IsCancel="True" MinWidth="{DynamicResource ButtonMinWidth}" Content="{x:Static res:Strings.Dlg_Cancel}" />
+    </StackPanel>
+  </StackPanel>
+</Window>

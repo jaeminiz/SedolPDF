@@ -390,4 +390,76 @@ public class PageCommandsViewModelTests : IAsyncLifetime
         Assert.Single(_p.Infos);
         Assert.Equal(4, s.Pages.Length);
     }
+
+    // ---- 그림 파일을 쪽으로 삽입 ----
+
+    /// <summary>가로로 긴 2:1 PNG(400×200). 쪽으로 만들면 가로 A4에 맞춘 842×421pt.</summary>
+    private string MakePng(string name, int w = 400, int h = 200)
+    {
+        string path = P(name);
+        using var bmp = new SkiaSharp.SKBitmap(new SkiaSharp.SKImageInfo(w, h, SkiaSharp.SKColorType.Rgba8888, SkiaSharp.SKAlphaType.Premul));
+        using (var c = new SkiaSharp.SKCanvas(bmp)) c.Clear(SkiaSharp.SKColors.Red);
+        using var img = SkiaSharp.SKImage.FromBitmap(bmp);
+        File.WriteAllBytes(path, img.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100).ToArray());
+        return path;
+    }
+
+    [Fact]
+    public async Task InsertFromFile_Image_InsertsOneFittedPage_AndUndoRemovesIt()
+    {
+        var (s, tab, vm) = await OpenAsync(Make("a.pdf", 2));
+        _p.PickedFile = MakePng("pic.png");
+        _p.InsertRequest = new InsertPagesRequest(InsertPosition.First, "");   // 그림은 쪽 범위를 묻지 않는다
+        await vm.InsertFromFileCommand.ExecuteAsync(null);
+        Assert.Equal(3, s.Pages.Length);
+        Assert.Equal(842f, s.Pages[0].WidthPt, 0.6f);
+        Assert.Equal(421f, s.Pages[0].HeightPt, 0.6f);
+        Assert.Equal([100f, 110f], Widths(s)[1..]);
+        Assert.Equal(0, tab.CurrentPageIndex);
+
+        await vm.UndoCommand.ExecuteAsync(null);
+        Assert.Equal([100f, 110f], Widths(s));
+    }
+
+    [Fact]
+    public async Task InsertFromFile_Image_AfterCurrent_GoesBehindCurrentPage()
+    {
+        var (s, tab, vm) = await OpenAsync(Make("a.pdf", 3));
+        tab.CurrentPageIndex = 0;
+        _p.PickedFile = MakePng("pic.png", 100, 300);
+        _p.InsertRequest = new InsertPagesRequest(InsertPosition.AfterCurrent, "");
+        await vm.InsertFromFileCommand.ExecuteAsync(null);
+        Assert.Equal(4, s.Pages.Length);
+        Assert.Equal(100f, s.Pages[0].WidthPt);
+        Assert.Equal(281f, s.Pages[1].WidthPt, 0.6f);   // 세로로 긴 1:3 그림 → 세로 A4 안에 꽉 차게
+        Assert.Equal(842f, s.Pages[1].HeightPt, 0.6f);
+    }
+
+    [Fact]
+    public async Task InsertFilesAt_DropMixedPdfAndImages_InsertsInDropOrder()
+    {
+        var (s, _, vm) = await OpenAsync(Make("a.pdf", 2));
+        string src = P("src.pdf");
+        TestPdfFactory.CreateLabeled(src, [(300f, 200f)]);
+        await vm.InsertFilesAtAsync([MakePng("one.png"), src, MakePng("two.png", 200, 400)], 1);
+        Assert.Equal(5, s.Pages.Length);
+        var w = Widths(s);
+        Assert.Equal(100f, w[0]);
+        Assert.Equal(842f, w[1], 0.6f);
+        Assert.Equal(300f, w[2]);
+        Assert.Equal(421f, w[3], 0.6f);
+        Assert.Equal(110f, w[4]);
+    }
+
+    [Fact]
+    public async Task InsertFilesAt_CorruptImage_ShowsErrorAndKeepsDocument()
+    {
+        var (s, _, vm) = await OpenAsync(Make("a.pdf", 2));
+        string bad = P("bad.png");
+        File.WriteAllBytes(bad, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        await vm.InsertFilesAtAsync([bad], 0);
+        Assert.Equal([100f, 110f], Widths(s));
+        Assert.Contains(_p.Errors, e => e.Contains("bad.png"));
+        Assert.False(s.Commands.CanUndo);
+    }
 }

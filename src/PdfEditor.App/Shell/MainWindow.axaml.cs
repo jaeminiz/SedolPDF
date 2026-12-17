@@ -81,6 +81,7 @@ public sealed partial class MainWindow : Window, IHostWindow
             if (_host.Registry.Count == 0) _host.Dispose();   // 마지막 창이 닫히면 앱 공유 서비스도 끝낸다
         };
         InitializeComponent();
+        Opened += (_, _) => PdfEditor.App.Viewer.ImeCommitOrderFix.Install(this);   // 한글 입력기 후보창에서 고른 글자가 사라지는 문제 보정
         DataContext = _vm;
         BuildKeyBindings();
         WireTabDrag();
@@ -125,6 +126,7 @@ public sealed partial class MainWindow : Window, IHostWindow
         _vm.AttachPrinting(new Printing.AvaloniaPrintService(this, prompts, appearance, patcher, services.Assets));
         _vm.AttachReduceSize(new ReduceSizeWorkflow(new AvaloniaReduceSizeDialogs(this), prompts,
             new PdfEditor.Optimize.SizeReducer(new PdfEditor.Document.Output.OutputCopyBuilder(appearance, patcher, services.Assets)), workflow));
+        _vm.AttachImageExport(new ImageExportWorkflow(new AvaloniaImageExportDialogs(this), prompts));
         _vm.PickImageBytes = PickImageBytesAsync;
         _vm.PreferencesRequested += async (_, _) => await ShowPreferencesAsync();
         _vm.AboutRequested += async (_, _) => await new AboutDialog().ShowDialog(this);
@@ -240,6 +242,7 @@ public sealed partial class MainWindow : Window, IHostWindow
         flyout.Items.Add(Item("file.saveAs"));
         var saveOther = new MenuItem { Header = Strings.Cmd_SaveOther };
         saveOther.Items.Add(Item("file.reduceSize"));
+        saveOther.Items.Add(Item("file.exportImages"));
         flyout.Items.Add(saveOther);
         flyout.Items.Add(new Separator());
         var printItem = Item("file.print");
@@ -278,13 +281,25 @@ public sealed partial class MainWindow : Window, IHostWindow
         (e.DataTransfer.TryGetFiles() ?? []).Select(f => f.TryGetLocalPath())
             .Where(p => p is not null && p.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)).Select(p => p!);
 
-    private static void OnDragOver(object? sender, DragEventArgs e) =>
-        e.DragEffects = PdfPathsOf(e).Any() ? DragDropEffects.Copy : DragDropEffects.None;
+    private static IEnumerable<string> ImagePathsOf(DragEventArgs e) =>
+        (e.DataTransfer.TryGetFiles() ?? []).Select(f => f.TryGetLocalPath())
+            .Where(p => p is not null && PdfEditor.Optimize.ImagePageBuilder.IsImagePath(p)).Select(p => p!);
+
+    /// <summary>창에 놓은 그림 파일을 받을 문서: 지금 보는 문서의 쪽 편집이 가능할 때만.</summary>
+    private PageCommandsViewModel? ImageTargetCommands() =>
+        _vm.ActiveDocument?.PageCommands is { InsertFromFileCommand: var c } p && c.CanExecute(null) ? p : null;
+
+    private void OnDragOver(object? sender, DragEventArgs e) =>
+        e.DragEffects = PdfPathsOf(e).Any() || (ImagePathsOf(e).Any() && ImageTargetCommands() is not null)
+            ? DragDropEffects.Copy : DragDropEffects.None;
 
     private async void OnDrop(object? sender, DragEventArgs e)
     {
         var paths = PdfPathsOf(e).ToList();
+        var images = ImagePathsOf(e).ToList();
         if (paths.Count > 0) await _vm.OpenManyAsync(paths);
+        // 그림 파일은 지금 보는 문서의 맨 끝에 쪽으로 넣는다(썸네일 위에 놓으면 그 자리에 들어간다).
+        if (images.Count > 0 && ImageTargetCommands() is { } target) await target.InsertFilesAtAsync(images, int.MaxValue);
     }
 
     // 닫기: 열린 탭마다 저장 여부를 묻고, 하나라도 취소하면 닫지 않는다.

@@ -42,7 +42,26 @@ public sealed class AvaloniaPrompts(Func<Window> owner) : IUserPrompts
         return dlg.Result >= 0 && dlg.Result < choices.Count ? choices[dlg.Result] : UnsavedChoice.Cancel;
     }
 
-    public async Task<string?> PickOpenFileAsync() => (await PickOpenFilesCoreAsync(false)).FirstOrDefault();
+    /// <summary>쪽 삽입용 파일 선택: PDF와 그림 파일(PNG·JPEG·BMP·GIF·WebP)을 함께 보여 준다.</summary>
+    public async Task<string?> PickOpenFileAsync()
+    {
+        var imageType = new FilePickerFileType(Strings.Dlg_FilterImagesAll)
+        {
+            Patterns = [.. PdfEditor.Optimize.ImagePageBuilder.Extensions.Select(e => "*" + e)],
+            MimeTypes = ["image/png", "image/jpeg", "image/bmp", "image/gif", "image/webp"],
+        };
+        var both = new FilePickerFileType(Strings.Dlg_FilterPdfAndImages)
+        {
+            Patterns = ["*.pdf", .. PdfEditor.Optimize.ImagePageBuilder.Extensions.Select(e => "*" + e)],
+        };
+        var files = await owner().StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = Strings.Dlg_OpenTitle,
+            AllowMultiple = false,
+            FileTypeFilter = [both, PdfType, imageType],
+        });
+        return files.Select(f => f.TryGetLocalPath()).FirstOrDefault(p => p is not null);
+    }
 
     public async Task<IReadOnlyList<string>> PickOpenFilesAsync() => await PickOpenFilesCoreAsync(true);
 

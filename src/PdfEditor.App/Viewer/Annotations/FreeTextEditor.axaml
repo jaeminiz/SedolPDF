@@ -1,7 +1,20 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="PdfEditor.App.Viewer.Annotations.FreeTextEditor">
-  <!-- 상자 위에 겹치는 편집 칸. 안쪽 여백은 0으로 두어 글자 모양이 화면의 상자(여백 2pt)와 비슷하게 겹친다. -->
-  <TextBox Name="Box" AcceptsReturn="True" Background="White" BorderBrush="#005FB8" BorderThickness="1"
-           Padding="2" CornerRadius="0" VerticalContentAlignment="Top" />
+  <!-- 상자 위에 겹치는 편집 칸. 안쪽 여백은 0으로 두어 글자 모양이 화면의 상자(여백 2pt)와 비슷하게 겹친다.
+       아래의 작은 단추(Ω)는 특수문자 표를 펼친다(입력기의 한자 후보창이 안 되는 환경의 대안). 단추는 포커스를 가져가지 않아 입력 중인 글·입력기 조합이 그대로 유지된다. -->
+  <StackPanel>
+    <TextBox Name="Box" AcceptsReturn="True" Background="White" BorderBrush="#005FB8" BorderThickness="1"
+             Padding="2" CornerRadius="0" VerticalContentAlignment="Top" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+      <ToggleButton Name="SymbolToggle" Focusable="False" Content="Ω" Padding="6,0" MinHeight="20" MinWidth="26"
+                    FontSize="{DynamicResource FontSizeBody}" Background="White" BorderBrush="#005FB8" BorderThickness="1" CornerRadius="0" />
+    </StackPanel>
+    <Border Name="SymbolPanel" IsVisible="False" Background="White" BorderBrush="#005FB8" BorderThickness="1" Padding="4" HorizontalAlignment="Left">
+      <StackPanel Spacing="4">
+        <StackPanel Name="SymbolCategories" Orientation="Horizontal" Spacing="2" />
+        <WrapPanel Name="SymbolGrid" Width="270" />
+      </StackPanel>
+    </Border>
+  </StackPanel>
 </UserControl>

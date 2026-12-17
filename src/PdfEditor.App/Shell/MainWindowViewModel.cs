@@ -132,6 +132,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private AsyncRelayCommand _newCommand = null!, _openCommand = null!, _saveCommand = null!, _saveAsCommand = null!, _closeActiveCommand = null!;
     private AsyncRelayCommand _reduceSizeCommand = null!;
     private ReduceSizeWorkflow? _reduceSize;
+    private AsyncRelayCommand _exportImagesCommand = null!;
+    private ImageExportWorkflow? _imageExport;
     public IRelayCommand<string> SelectRibbonTabCommand { get; }
 
     /// <summary>끝내기 명령이 실행되면 창이 닫는다.</summary>
@@ -346,6 +348,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _saveCommand.NotifyCanExecuteChanged();
         _saveAsCommand.NotifyCanExecuteChanged();
         _reduceSizeCommand.NotifyCanExecuteChanged();
+        _exportImagesCommand.NotifyCanExecuteChanged();
         _closeActiveCommand.NotifyCanExecuteChanged();
         _printCommand.NotifyCanExecuteChanged();
     }
@@ -581,6 +584,20 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         _reduceSize = workflow;
         NotifyFileCommands();
+    }
+
+    /// <summary>"이미지로 내보내기"를 연결한다(창이 만든다).</summary>
+    public void AttachImageExport(ImageExportWorkflow workflow)
+    {
+        _imageExport = workflow;
+        NotifyFileCommands();
+    }
+
+    private async Task ExportImagesActiveAsync()
+    {
+        if (_imageExport is null || ActiveDocument is not { Session: { } s } doc) return;
+        try { await _imageExport.RunAsync(s, s.DisplayName, s.FilePath, doc.CurrentPageIndex); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { await ShowErrorAsync(ex); }
     }
 
     private async Task ReduceSizeActiveAsync()
@@ -856,6 +873,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Reg("file.saveAs", Strings.Cmd_SaveAs, "save", G(Key.S, KeyModifiers.Control | KeyModifiers.Shift), _saveAsCommand);
         _reduceSizeCommand = new AsyncRelayCommand(ReduceSizeActiveAsync, () => _reduceSize is not null && ActiveDocument?.Session is not null);
         Reg("file.reduceSize", Strings.Cmd_ReduceSize, "save", null, _reduceSizeCommand);
+        _exportImagesCommand = new AsyncRelayCommand(ExportImagesActiveAsync, () => _imageExport is not null && ActiveDocument?.Session is not null);
+        Reg("file.exportImages", Strings.Cmd_ExportImages, "save", null, _exportImagesCommand);
         _printCommand = new AsyncRelayCommand(PrintActiveAsync, CanPrintActive);
         Reg("file.print", Strings.Cmd_Print, "print", G(Key.P), _printCommand);
         Reg("file.prefs", Strings.Cmd_Preferences, null, null, new RelayCommand(() => PreferencesRequested?.Invoke(this, EventArgs.Empty)));
