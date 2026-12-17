@@ -10,14 +10,17 @@ public sealed partial class InsertPagesDialog : Window
 {
     public InsertPagesDialog() => InitializeComponent();
 
+    /// <summary>sourcePageCount가 0이면 그림 파일이다: 한 쪽으로 넣으므로 쪽 범위를 묻지 않고 위치만 고른다.</summary>
     public InsertPagesDialog(string fileName, int sourcePageCount) : this()
     {
-        SourceText.Text = string.Format(Strings.Dlg_InsertSource, fileName, sourcePageCount);
+        bool image = sourcePageCount == 0;
+        SourceText.Text = image ? string.Format(Strings.Dlg_InsertImage, fileName) : string.Format(Strings.Dlg_InsertSource, fileName, sourcePageCount);
+        RangeLabel.IsVisible = RangeBox.IsVisible = !image;
         RangeBox.TextChanged += (_, _) => ErrorText.IsVisible = false;
         OkButton.Click += (_, _) =>
         {
-            string text = RangeBox.Text ?? "";
-            if (!PageRangeParser.TryParse(text, sourcePageCount, out _))
+            string text = image ? "1" : RangeBox.Text ?? "";
+            if (!image && !PageRangeParser.TryParse(text, sourcePageCount, out _))
             {
                 ErrorText.IsVisible = true;
                 return;
@@ -28,6 +31,6 @@ public sealed partial class InsertPagesDialog : Window
             Close(new InsertPagesRequest(pos, text));
         };
         CancelButton.Click += (_, _) => Close(null);
-        Opened += (_, _) => RangeBox.Focus();
+        Opened += (_, _) => { if (!image) RangeBox.Focus(); };
     }
 }

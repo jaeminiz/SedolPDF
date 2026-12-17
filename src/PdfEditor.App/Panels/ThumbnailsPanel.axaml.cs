@@ -164,9 +164,10 @@ public sealed partial class ThumbnailsPanel : UserControl
         DropLine.IsVisible = true;
     }
 
+    /// <summary>끌어다 놓은 파일 중 쪽으로 넣을 수 있는 것: PDF와 그림 파일(PNG·JPEG·BMP·GIF·WebP).</summary>
     private static IEnumerable<string> PdfPaths(DragEventArgs e) =>
         (e.DataTransfer.TryGetFiles() ?? []).Select(f => f.TryGetLocalPath())
-            .Where(p => p is not null && p.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)).Select(p => p!);
+            .Where(p => p is not null && (p.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) || PdfEditor.Optimize.ImagePageBuilder.IsImagePath(p))).Select(p => p!);
 
     /// <summary>놓은 자리: 썸네일 칸의 위쪽 절반이면 그 쪽 앞, 아래쪽 절반이면 그 쪽 뒤. 칸 밖이면 맨 끝.</summary>
     private int DropIndex(DragEventArgs e)

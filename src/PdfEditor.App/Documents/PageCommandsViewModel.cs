@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Pdf.Native;
 using PdfEditor.App.Resources;
 using PdfEditor.Document;
+using PdfEditor.Optimize;
 using PdfEditor.Pages;
 
 namespace PdfEditor.App.Documents;
@@ -249,10 +250,60 @@ public sealed class PageCommandsViewModel : IDisposable
 
     // ---- 파일에서 삽입 ----
 
+    private int InsertIndex(InsertPosition position)
+    {
+        int n = _s.Pages.Length;
+        return position switch
+        {
+            InsertPosition.First => 0,
+            InsertPosition.Last => n,
+            _ => Math.Min(n, CurrentIndex() + 1),
+        };
+    }
+
+    /// <summary>그림 파일을 한 쪽짜리 PDF로 만들어 at 자리에 넣는다(실행 취소 한 번). 읽을 수 없으면 알리고 false.</summary>
+    private async Task<bool> ImportImageAsync(string path, int at)
+    {
+        PdfDocument? src = null;
+        try
+        {
+            byte[] bytes = await File.ReadAllBytesAsync(path);
+            var built = await Task.Run(() => ImagePageBuilder.Build(bytes));
+            var t = _s.Thread;
+            src = await t.InvokeAsync(() => PdfDocument.OpenBytes(t, built.Pdf));
+            await _s.Commands.ExecuteAsync(new ImportPagesCommand(src, new[] { 0 }, Math.Clamp(at, 0, _s.Pages.Length)));
+            src = null;   // 이후 원본 문서는 명령이 소유한다
+            return true;
+        }
+        catch (InvalidDataException)
+        {
+            await _prompts.ShowErrorAsync(string.Format(Strings.Err_ImageUnreadable, Path.GetFileName(path)));
+            return false;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await _prompts.ShowErrorAsync(ErrorMessages.For(ex));
+            return false;
+        }
+        finally
+        {
+            if (src is not null) await _s.Thread.InvokeAsync(src.Dispose);
+        }
+    }
+
     private Task InsertFromFileAsync() => Run(async () =>
     {
         string? path = await _prompts.PickOpenFileAsync();
         if (path is null) return;
+        if (ImagePageBuilder.IsImagePath(path))
+        {
+            // 그림 파일은 한 쪽으로 넣는다: 위치만 묻는다(쪽 수 0 = 그림).
+            var imgReq = await _prompts.AskInsertPagesAsync(Path.GetFileName(path), 0);
+            if (imgReq is null) return;
+            int imgAt = InsertIndex(imgReq.Position);
+            if (await ImportImageAsync(path, imgAt)) _post(() => _doc.CurrentPageIndex = imgAt);
+            return;
+        }
         var opened = await OpenSourceAsync(path);
         if (opened is null) return;
         var (src, srcBytes, srcPassword) = opened.Value;
@@ -267,13 +318,7 @@ public sealed class PageCommandsViewModel : IDisposable
                 await _prompts.ShowErrorAsync(Strings.Err_PageRangeInvalid);
                 return;
             }
-            int n = _s.Pages.Length;
-            int at = req.Position switch
-            {
-                InsertPosition.First => 0,
-                InsertPosition.Last => n,
-                _ => Math.Min(n, CurrentIndex() + 1),
-            };
+            int at = InsertIndex(req.Position);
             // 가져온 쪽의 원본 주석: 읽지 못하면 null (표시만 됨).
             var originals = await OriginalAnnotationLoader.ReadAsync(_s.Thread, src, srcBytes, srcPassword, indices);
             if (originals is null) _s.MarkOriginalAnnotationsReadOnly();
@@ -307,7 +352,7 @@ public sealed class PageCommandsViewModel : IDisposable
 
     // ---- 끌어다 놓기로 쪽 추가 (2026-10-20 사용자 요청) ----
 
-    /// <summary>PDF 파일들의 모든 쪽을 at(쪽 번호 0부터) 자리에 차례로 넣는다. 암호가 있으면 묻는다. 실행 취소는 파일마다 한 번.</summary>
+    /// <summary>PDF 파일들의 모든 쪽(그림 파일은 한 쪽씩)을 at(쪽 번호 0부터) 자리에 차례로 넣는다. 암호가 있으면 묻는다. 실행 취소는 파일마다 한 번.</summary>
     public Task InsertFilesAtAsync(IReadOnlyList<string> paths, int at) => Run(async () =>
     {
         if (!CanEdit() || paths.Count == 0) return;
@@ -315,6 +360,11 @@ public sealed class PageCommandsViewModel : IDisposable
         int first = pos;
         foreach (var path in paths)
         {
+            if (ImagePageBuilder.IsImagePath(path))
+            {
+                if (await ImportImageAsync(path, pos)) pos++;
+                continue;
+            }
             var opened = await OpenSourceAsync(path);
             if (opened is null) continue;
             var (src, srcBytes, srcPassword) = opened.Value;
