@@ -18,11 +18,13 @@ public sealed class ImageExportTests : IAsyncLifetime
     public Task InitializeAsync()
     {
         Directory.CreateDirectory(_dir);
+        ImageExportWorkflow.LastFolder = null;
         return Task.CompletedTask;
     }
 
     public async Task DisposeAsync()
     {
+        ImageExportWorkflow.LastFolder = null;
         foreach (var s in _sessions) await s.DisposeAsync();
         _t.Dispose();
         try { Directory.Delete(_dir, true); } catch { }
@@ -138,6 +140,27 @@ public sealed class ImageExportTests : IAsyncLifetime
         Assert.Equal("keep", File.ReadAllText(existing));
         Assert.Empty(prompts.Infos);
         Assert.Equal(0, prompts.ProgressRuns);
+    }
+
+    [Fact]
+    public async Task Workflow_NextRun_OffersTheFolderUsedLastTime()
+    {
+        var s = await OpenAsync(1);
+        string outDir = Path.Combine(_dir, "chosen");
+        var first = new FakeDialogs(new ImageExportRequest([0], ImageExportFormat.Png, 72, 90, outDir));
+        var second = new FakeDialogs(null);
+        HeadlessUi.Run(() =>
+        {
+            foreach (var d in new[] { first, second })
+            {
+                var task = new ImageExportWorkflow(d, new FakePrompts()).RunAsync(s, "doc.pdf", s.FilePath, 0);
+                Pump(() => task.IsCompleted);
+                task.GetAwaiter().GetResult();
+            }
+            return 0;
+        });
+        Assert.Equal(_dir, first.Asked!.Value.Folder);
+        Assert.Equal(outDir, second.Asked!.Value.Folder);
     }
 
     [Fact]

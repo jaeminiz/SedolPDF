@@ -36,6 +36,7 @@ public sealed class ImageExportWorkflow(IImageExportDialogs ui, IUserPrompts pro
         string folder = DefaultFolder(docPath);
         var req = await ui.AskAsync(folder, count, Math.Clamp(currentPageIndex, 0, count - 1) + 1);
         if (req is null || req.PageIndices.Count == 0) return;
+        LastFolder = req.Folder;   // 다음에 열 때 이 폴더가 기본으로 뜬다
 
         string baseName = SafeName(Path.GetFileNameWithoutExtension(docName));
         var targets = req.PageIndices.Select(i => (Index: i, Path: Path.Combine(req.Folder, FileName(baseName, i + 1, count, req.Format)))).ToList();
@@ -102,8 +103,12 @@ public sealed class ImageExportWorkflow(IImageExportDialogs ui, IUserPrompts pro
         return string.IsNullOrWhiteSpace(name) ? "page" : name.Trim();
     }
 
+    /// <summary>직전에 내보낸 폴더(앱을 켠 동안 기억, 2026-12-17 사용자 요청). 없어졌으면 무시한다.</summary>
+    public static string? LastFolder { get; set; }
+
     private static string DefaultFolder(string? docPath)
     {
+        if (!string.IsNullOrEmpty(LastFolder) && Directory.Exists(LastFolder)) return LastFolder;
         if (!string.IsNullOrEmpty(docPath) && Path.GetDirectoryName(docPath) is { Length: > 0 } dir && Directory.Exists(dir)) return dir;
         return Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
     }
