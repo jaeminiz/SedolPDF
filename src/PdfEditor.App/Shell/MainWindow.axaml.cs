@@ -81,6 +81,7 @@ public sealed partial class MainWindow : Window, IHostWindow
             if (_host.Registry.Count == 0) _host.Dispose();   // 마지막 창이 닫히면 앱 공유 서비스도 끝낸다
         };
         InitializeComponent();
+        Opened += (_, _) => PdfEditor.App.Viewer.ImeCommitOrderFix.Install(this);   // 한글 입력기 후보창에서 고른 글자가 사라지는 문제 보정
         DataContext = _vm;
         BuildKeyBindings();
         WireTabDrag();

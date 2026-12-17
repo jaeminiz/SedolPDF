@@ -11,11 +11,11 @@ namespace PdfEditor.App.Viewer.Annotations;
 
 /// <summary>
 /// 진단 전용(출시 안 함, 빌드 상수 IMEDIAG일 때만 포함): 글 편집 칸에서 한글 입력기 한자 후보창을 쓸 때 앱에 들어오는 키·조합 글자·포커스·창 활성 변화를
-/// 바탕화면의 sedol-ime-log2.txt에 시간순으로 적는다. 입력 칸에 친 글자와 키 이름만 담고 문서 내용은 담지 않는다.
+/// 바탕화면의 sedol-ime-log3.txt에 시간순으로 적는다. 입력 칸에 친 글자와 키 이름만 담고 문서 내용은 담지 않는다.
 /// </summary>
 internal static class ImeDiag
 {
-    private static readonly string Path = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "sedol-ime-log2.txt");
+    private static readonly string Path = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "sedol-ime-log3.txt");
     private static readonly object Gate = new();
     private static readonly long T0 = Environment.TickCount64;
 
