@@ -744,4 +744,10 @@ Save anyway?</value></data>
   <data name="Msg_ExpDone" xml:space="preserve"><value>Saved {0} image(s) to:
 {1}</value></data>
   <data name="Msg_ExpCancelled" xml:space="preserve"><value>Export cancelled. The {0} image(s) already made remain in the folder.</value></data>
+  <data name="Tip_Symbols" xml:space="preserve"><value>Symbols</value></data>
+  <data name="Sym_Common" xml:space="preserve"><value>Symbols</value></data>
+  <data name="Sym_Units" xml:space="preserve"><value>Units &amp; math</value></data>
+  <data name="Sym_Circled" xml:space="preserve"><value>Circled</value></data>
+  <data name="Sym_Shapes" xml:space="preserve"><value>Shapes</value></data>
+  <data name="Sym_Recent" xml:space="preserve"><value>Recent</value></data>
 </root>

@@ -744,4 +744,10 @@ Esc 진행 중인 동작 취소 · Delete 선택한 개체·주석 삭제</value
   <data name="Msg_ExpDone" xml:space="preserve"><value>이미지 {0}장을 저장했습니다.
 {1}</value></data>
   <data name="Msg_ExpCancelled" xml:space="preserve"><value>내보내기를 취소했습니다. 이미 만든 {0}장은 폴더에 남아 있습니다.</value></data>
+  <data name="Tip_Symbols" xml:space="preserve"><value>특수문자</value></data>
+  <data name="Sym_Common" xml:space="preserve"><value>기호</value></data>
+  <data name="Sym_Units" xml:space="preserve"><value>단위·수학</value></data>
+  <data name="Sym_Circled" xml:space="preserve"><value>원문자</value></data>
+  <data name="Sym_Shapes" xml:space="preserve"><value>도형</value></data>
+  <data name="Sym_Recent" xml:space="preserve"><value>최근</value></data>
 </root>

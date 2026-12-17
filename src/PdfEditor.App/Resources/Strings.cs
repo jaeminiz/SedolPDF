@@ -740,4 +740,10 @@ public static class Strings
     public static string Msg_ExpProgress => Get(nameof(Msg_ExpProgress));
     public static string Msg_ExpDone => Get(nameof(Msg_ExpDone));
     public static string Msg_ExpCancelled => Get(nameof(Msg_ExpCancelled));
+    public static string Tip_Symbols => Get(nameof(Tip_Symbols));
+    public static string Sym_Common => Get(nameof(Sym_Common));
+    public static string Sym_Units => Get(nameof(Sym_Units));
+    public static string Sym_Circled => Get(nameof(Sym_Circled));
+    public static string Sym_Shapes => Get(nameof(Sym_Shapes));
+    public static string Sym_Recent => Get(nameof(Sym_Recent));
 }

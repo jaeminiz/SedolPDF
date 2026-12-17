@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -15,6 +16,66 @@ public partial class FreeTextEditor : UserControl
     {
         InitializeComponent();
         Box.AddHandler(KeyDownEvent, OnBoxKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        ToolTip.SetTip(SymbolToggle, PdfEditor.App.Resources.Strings.Tip_Symbols);
+        Avalonia.Automation.AutomationProperties.SetName(SymbolToggle, PdfEditor.App.Resources.Strings.Tip_Symbols);
+        SymbolToggle.IsCheckedChanged += (_, _) => ShowSymbols(SymbolToggle.IsChecked == true);
+    }
+
+    private string? _symbolCategory;
+
+    /// <summary>특수문자 표가 펼쳐져 있는가 (테스트용).</summary>
+    public bool IsSymbolPanelOpen => SymbolPanel.IsVisible;
+
+    /// <summary>특수문자 표를 펼치거나 접는다. 펼칠 때마다 분류 단추와 글자 단추를 새로 만든다(최근 쓴 글자 반영).</summary>
+    public void ShowSymbols(bool show)
+    {
+        if (SymbolToggle.IsChecked != show) SymbolToggle.IsChecked = show;
+        SymbolPanel.IsVisible = show;
+        if (!show) return;
+        BuildSymbolCategories();
+    }
+
+    private void BuildSymbolCategories()
+    {
+        var cats = new List<(string Name, IReadOnlyList<string> Symbols)>();
+        if (SymbolSets.RecentSymbols.Count > 0) cats.Add((PdfEditor.App.Resources.Strings.Sym_Recent, SymbolSets.RecentSymbols));
+        cats.AddRange(SymbolSets.Categories());
+        if (_symbolCategory is null || cats.All(c => c.Name != _symbolCategory)) _symbolCategory = cats[0].Name;
+        SymbolCategories.Children.Clear();
+        foreach (var (name, _) in cats)
+        {
+            var b = new ToggleButton
+            {
+                Content = name, Focusable = false, FontSize = 11, Padding = new Avalonia.Thickness(5, 1), MinHeight = 20,
+                IsChecked = name == _symbolCategory,
+            };
+            string captured = name;
+            b.Click += (_, _) => { _symbolCategory = captured; BuildSymbolCategories(); };
+            SymbolCategories.Children.Add(b);
+        }
+        SymbolGrid.Children.Clear();
+        foreach (var s in cats.First(c => c.Name == _symbolCategory).Symbols)
+        {
+            var b = new Button
+            {
+                Content = s, Focusable = false, FontSize = 14, Width = 30, Height = 28, Padding = new Avalonia.Thickness(0),
+                HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center, Margin = new Avalonia.Thickness(1),
+            };
+            string sym = s;
+            b.Click += (_, _) => InsertSymbol(sym);
+            SymbolGrid.Children.Add(b);
+        }
+    }
+
+    /// <summary>커서(선택 영역)에 글자를 넣고 커서를 그 뒤로 옮긴다. 포커스는 입력 칸에 둔다.</summary>
+    public void InsertSymbol(string symbol)
+    {
+        var (text, caret) = SymbolSets.Insert(Box.Text ?? "", Box.SelectionStart, Box.SelectionEnd - Box.SelectionStart, symbol);
+        Box.Text = text;
+        Box.SelectionStart = Box.SelectionEnd = caret;
+        Box.CaretIndex = caret;
+        SymbolSets.Remember(symbol);
+        Box.Focus();
     }
 
     public event Action? AcceptRequested;
@@ -25,6 +86,7 @@ public partial class FreeTextEditor : UserControl
     /// <summary>화면 글자 크기(DIP) = FontSizePt × 화면 배율. 자동 줄바꿈은 타자기만 끈다.</summary>
     public void Load(string text, double fontSizeDip, double widthDip, double heightDip, Color foreground, bool wrap, TextAlignment align)
     {
+        ShowSymbols(false);
         Box.Background = Brushes.White;
         Box.Text = text;
         Box.FontSize = Math.Max(fontSizeDip, 6);
