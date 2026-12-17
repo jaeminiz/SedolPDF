@@ -11,11 +11,11 @@ namespace PdfEditor.App.Viewer.Annotations;
 
 /// <summary>
 /// 진단 전용(출시 안 함, 빌드 상수 IMEDIAG일 때만 포함): 글 편집 칸에서 한글 입력기 한자 후보창을 쓸 때 앱에 들어오는 키·조합 글자·포커스·창 활성 변화를
-/// 바탕화면의 sedol-ime-log.txt에 시간순으로 적는다. 입력 칸에 친 글자와 키 이름만 담고 문서 내용은 담지 않는다.
+/// 바탕화면의 sedol-ime-log2.txt에 시간순으로 적는다. 입력 칸에 친 글자와 키 이름만 담고 문서 내용은 담지 않는다.
 /// </summary>
 internal static class ImeDiag
 {
-    private static readonly string Path = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "sedol-ime-log.txt");
+    private static readonly string Path = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "sedol-ime-log2.txt");
     private static readonly object Gate = new();
     private static readonly long T0 = Environment.TickCount64;
 
@@ -52,6 +52,7 @@ internal static class ImeDiag
         {
             if (TopLevel.GetTopLevel(editor) is not { } top) return;
             Log($"editor attached to toplevel {top.GetType().Name}");
+            HookWndProc(top);
             top.AddHandler(InputElement.PointerPressedEvent, (_, e) => Log($"TopLevel PointerPressed at={e.GetPosition(top)} source={e.Source?.GetType().Name} handled={e.Handled}"), RoutingStrategies.Tunnel, handledEventsToo: true);
             if (top is WindowBase wb)
             {
@@ -62,6 +63,73 @@ internal static class ImeDiag
             top.LostFocus += (_, e) => Log($"TopLevel LostFocus source={e.Source?.GetType().Name}");
         };
     }
+
+    // ---- Windows 입력기 메시지 기록 (IMM32): 후보 선택 결과가 어디서 사라지는지 보려는 것 ----
+
+    [System.Runtime.InteropServices.DllImport("imm32.dll")] private static extern IntPtr ImmGetContext(IntPtr hWnd);
+    [System.Runtime.InteropServices.DllImport("imm32.dll")] private static extern bool ImmReleaseContext(IntPtr hWnd, IntPtr himc);
+    [System.Runtime.InteropServices.DllImport("imm32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int ImmGetCompositionStringW(IntPtr himc, int index, byte[]? buf, int len);
+
+    private static readonly HashSet<TopLevel> Hooked = [];
+
+    private static void HookWndProc(TopLevel top)
+    {
+        if (!Hooked.Add(top)) return;
+        try
+        {
+            var t = typeof(Control).Assembly.GetTypes().FirstOrDefault(x => x.Name == "Win32Properties");
+            var add = t?.GetMethod("AddWndProcHookCallback");
+            if (add is null) { Log("Win32Properties.AddWndProcHookCallback not found"); return; }
+            var dt = add.GetParameters()[1].ParameterType;
+            var d = Delegate.CreateDelegate(dt, typeof(ImeDiag).GetMethod(nameof(WndProcHook), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!);
+            add.Invoke(null, [top, d]);
+            Log("WndProc hook installed");
+        }
+        catch (Exception ex) { Log($"WndProc hook failed: {ex.GetType().Name} {ex.Message}"); }
+    }
+
+    private static string CompStr(IntPtr hWnd, int index)
+    {
+        IntPtr himc = ImmGetContext(hWnd);
+        if (himc == IntPtr.Zero) return "(no himc)";
+        try
+        {
+            int n = ImmGetCompositionStringW(himc, index, null, 0);
+            if (n <= 0) return "(empty)";
+            var buf = new byte[n];
+            ImmGetCompositionStringW(himc, index, buf, n);
+            return Printable(Encoding.Unicode.GetString(buf));
+        }
+        finally { ImmReleaseContext(hWnd, himc); }
+    }
+
+    private static IntPtr WndProcHook(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        try
+        {
+            switch (msg)
+            {
+                case 0x010D: Log("WM_IME_STARTCOMPOSITION"); break;
+                case 0x010E: Log($"WM_IME_ENDCOMPOSITION  compStr={CompStr(hWnd, 0x0008)} resultStr={CompStr(hWnd, 0x0800)}"); break;
+                case 0x010F:
+                    long f = lParam.ToInt64();
+                    Log($"WM_IME_COMPOSITION wParam=U+{wParam.ToInt64():X4} flags=0x{f:X} (RESULTSTR={(f & 0x800) != 0} COMPSTR={(f & 0x8) != 0}) compStr={CompStr(hWnd, 0x0008)} resultStr={CompStr(hWnd, 0x0800)}");
+                    break;
+                case 0x0282: Log($"WM_IME_NOTIFY wParam=0x{wParam.ToInt64():X} ({NotifyName(wParam.ToInt64())})"); break;
+                case 0x0286: Log($"WM_IME_CHAR wParam=U+{wParam.ToInt64():X4}"); break;
+                case 0x0102: Log($"WM_CHAR wParam=U+{wParam.ToInt64():X4}"); break;
+            }
+        }
+        catch { /* 기록 실패는 무시 */ }
+        return IntPtr.Zero;
+    }
+
+    private static string NotifyName(long w) => w switch
+    {
+        0x1 => "CLOSESTATUSWINDOW", 0x2 => "OPENSTATUSWINDOW", 0x3 => "CHANGECANDIDATE", 0x4 => "CLOSECANDIDATE", 0x5 => "OPENCANDIDATE",
+        0x6 => "SETCONVERSIONMODE", 0x8 => "SETOPENSTATUS", 0xF => "PRIVATE", _ => "?"
+    };
 
     private static string FocusedName(Visual v) =>
         TopLevel.GetTopLevel(v)?.FocusManager?.GetFocusedElement()?.GetType().Name ?? "(null)";
