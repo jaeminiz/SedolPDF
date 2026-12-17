@@ -49,7 +49,7 @@ public partial class FreeTextEditor : UserControl
         {
             var b = new ToggleButton
             {
-                Content = name, Focusable = false, FontSize = 11, Padding = new Avalonia.Thickness(5, 1), MinHeight = 20,
+                Content = name, Focusable = false, FontSize = PdfEditor.App.Styles.DesignTokens.FontCaption, Padding = new Avalonia.Thickness(5, 1), MinHeight = 20,
                 IsChecked = name == _symbolCategory,
             };
             string captured = name;
@@ -61,7 +61,7 @@ public partial class FreeTextEditor : UserControl
         {
             var b = new Button
             {
-                Content = s, Focusable = false, FontSize = 14, Width = 30, Height = 28, Padding = new Avalonia.Thickness(0),
+                Content = s, Focusable = false, FontSize = PdfEditor.App.Styles.DesignTokens.FontSubtitle, Width = 30, Height = 28, Padding = new Avalonia.Thickness(0),
                 HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center, Margin = new Avalonia.Thickness(1),
             };
             string sym = s;

@@ -8,7 +8,7 @@
              Padding="2" CornerRadius="0" VerticalContentAlignment="Top" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
       <ToggleButton Name="SymbolToggle" Focusable="False" Content="Ω" Padding="6,0" MinHeight="20" MinWidth="26"
-                    FontSize="12" Background="White" BorderBrush="#005FB8" BorderThickness="1" CornerRadius="0" />
+                    FontSize="{DynamicResource FontSizeBody}" Background="White" BorderBrush="#005FB8" BorderThickness="1" CornerRadius="0" />
     </StackPanel>
     <Border Name="SymbolPanel" IsVisible="False" Background="White" BorderBrush="#005FB8" BorderThickness="1" Padding="4" HorizontalAlignment="Left">
       <StackPanel Spacing="4">
