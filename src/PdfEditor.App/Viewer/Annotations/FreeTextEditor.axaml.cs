@@ -16,6 +16,9 @@ public partial class FreeTextEditor : UserControl
     {
         InitializeComponent();
         Box.AddHandler(KeyDownEvent, OnBoxKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+#if IMEDIAG
+        ImeDiag.Attach(this, Box);
+#endif
         ToolTip.SetTip(SymbolToggle, PdfEditor.App.Resources.Strings.Tip_Symbols);
         Avalonia.Automation.AutomationProperties.SetName(SymbolToggle, PdfEditor.App.Resources.Strings.Tip_Symbols);
         SymbolToggle.IsCheckedChanged += (_, _) => ShowSymbols(SymbolToggle.IsChecked == true);
